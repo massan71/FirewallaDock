@@ -199,6 +199,8 @@ final class Store: ObservableObject {
 
         errorMessage = errors.isEmpty ? nil : Array(Set(errors)).sorted().joined(separator: "\n")
         lastUpdated = Date()
+        // One automatic AI analysis per day, after a successful refresh
+        AIAnalyst.shared.didRefresh(self)
         updateDock()
     }
 

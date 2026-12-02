@@ -14,12 +14,17 @@ A macOS Dock app that shows the status of your Firewalla network, reading data t
 - **Devices**: sortable table with IP, MAC, vendor, network, traffic
 - **Rules**: every Firewalla rule with its target, scope and hit count, a switch to pause or resume it, and right-click to delete it (requires a *Full Access* token)
 - **Threat intelligence**: checks the remote IP and domain of alarms against [VirusTotal](https://www.virustotal.com), [AbuseIPDB](https://www.abuseipdb.com), [Shodan InternetDB](https://internetdb.shodan.io) and [abuse.ch](https://abuse.ch) (ThreatFox and URLhaus). New security alarms are checked automatically, with a notification for malicious ones; any alarm can be checked from its context menu or by double-clicking it. Results show per service with links, and a Block shortcut — nothing is ever blocked automatically
+- **AI analysis** with [Ollama](https://ollama.com) (Ollama Cloud with an API key, or a local/home Ollama server): reviews alarms, devices, rules and alarm trends, and reports what needs attention and what is noise, with findings ordered by severity and the related alarms. Suggested actions (archive, mute, block) reuse the app's own actions and always ask for confirmation. Runs on demand and, optionally, once a day with a notification for serious issues
 - **Flows**: all or blocked only, with advanced [search queries](https://docs.firewalla.net/api-reference/search/) (requires a paid MSP plan, see below)
 - Automatic refresh (1–60 min, and right after the Mac wakes up or the network comes back) and notifications for new alarms
 - Optional open at login
 - API token stored in the Keychain and only ever sent over HTTPS; sandboxed app with outgoing network access only
 
 > The MSP API has no endpoint to switch box services (ad block, family protection, VPN server…) on or off, so the app controls rules instead.
+
+### AI analysis and privacy
+
+Set it up in **Settings → AI Analysis**: the server (`https://ollama.com` for Ollama Cloud, or e.g. `http://localhost:11434` for a local Ollama — plain `http://` is only allowed on your local network), the API key (Ollama Cloud only, stored in the Keychain; create one at [ollama.com/settings/keys](https://ollama.com/settings/keys)) and the model (`gpt-oss:120b` by default; **Load Models** lists what the server offers). Each analysis sends the server the active alarms (up to 150, newest first, with reputation verdicts), alarm counts by type and per day, device names and IPs, remote domains and IPs and the rules; **MAC addresses are replaced by labels** (`device-1`, …), also inside alarm texts. With a local Ollama server nothing leaves your network. Ollama Cloud doesn't support structured outputs, so the expected JSON is described in the instructions and read tolerantly; a local server also gets the JSON schema. The AI can be wrong — check before acting.
 
 ### Threat intelligence and privacy
 
@@ -103,6 +108,9 @@ The saved responses contain your device names and MAC addresses, so do not share
 | `FirewallaDock/ThreatIntel.swift` | Reputation service clients and the public-address filter |
 | `FirewallaDock/ThreatIntelStore.swift` | Lookup queue, rate limits, cache and automatic checks |
 | `FirewallaDock/ReputationViews.swift` | Reputation column, details sheet and settings |
+| `FirewallaDock/AISnapshot.swift` | The data sent to the AI, with MAC addresses replaced by labels |
+| `FirewallaDock/AIAnalyst.swift` | Ollama client, analysis, daily run and saved report |
+| `FirewallaDock/AIAnalysisView.swift` | AI Analysis section and settings |
 | `FirewallaDock/Keychain.swift` | Keychain storage for the token |
 
 ## License

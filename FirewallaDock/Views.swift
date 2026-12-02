@@ -7,6 +7,7 @@ enum SidebarItem: String, CaseIterable, Identifiable {
     case devices = "Devices"
     case rules = "Rules"
     case flows = "Flows"
+    case ai = "AI Analysis"
     var id: String { rawValue }
     var icon: String {
         switch self {
@@ -15,19 +16,21 @@ enum SidebarItem: String, CaseIterable, Identifiable {
         case .devices: return "laptopcomputer.and.iphone"
         case .rules: return "list.bullet.rectangle"
         case .flows: return "arrow.left.arrow.right"
+        case .ai: return "sparkles"
         }
     }
 }
 
 struct ContentView: View {
     @EnvironmentObject var store: Store
+    @ObservedObject private var ai = AIAnalyst.shared
     @State private var selection: SidebarItem? = .overview
 
     var body: some View {
         NavigationSplitView {
             List(SidebarItem.allCases, selection: $selection) { item in
                 Label(item.rawValue, systemImage: item.icon)
-                    .badge(item == .alarms ? store.activeAlarms.count : 0)
+                    .badge(item == .alarms ? store.activeAlarms.count : (item == .ai ? ai.openFindings : 0))
                     .tag(item)
             }
             .navigationSplitViewColumnWidth(min: 170, ideal: 190)
@@ -45,6 +48,7 @@ struct ContentView: View {
                     case .devices: DevicesView()
                     case .rules: RulesView()
                     case .flows: FlowsView()
+                    case .ai: AIAnalysisView()
                     }
                 }
             }
@@ -661,6 +665,8 @@ struct SettingsView: View {
                      : "The Dock icon can only be hidden while the menu bar icon is shown.")
                     .font(.caption).foregroundStyle(.secondary)
             }
+
+            AIAnalysisSettings()
 
             ThreatIntelSettings()
 
