@@ -14,6 +14,7 @@ A macOS Dock app that shows the status of your Firewalla network, reading data t
 - **Devices**: sortable table with IP, MAC, vendor, network, traffic
 - **Rules**: every Firewalla rule with its target, scope and hit count, a switch to pause or resume it, and right-click to delete it (requires a *Full Access* token)
 - **Threat intelligence**: checks the remote IP and domain of alarms against [VirusTotal](https://www.virustotal.com), [AbuseIPDB](https://www.abuseipdb.com), [Shodan InternetDB](https://internetdb.shodan.io) and [abuse.ch](https://abuse.ch) (ThreatFox and URLhaus). New security alarms are checked automatically, with a notification for malicious ones; any alarm can be checked from its context menu or by double-clicking it. Results show per service with links, and a Block shortcut — nothing is ever blocked automatically
+- **Red Pill**: matches the remote IPs and domains of your alarms and flows against the free [Red Pill](https://massan71.github.io/breach-monitor/) threat intelligence feed, locally on your Mac, and explains each match: the threat (malware, C2, phishing…), Red Pill's confidence score, Admiralty code and TLP, the sources, and the threat groups and CVEs linked to it, with links to Red Pill's pages. Matches show in their own section, in the Reputation column and sheet, and in the AI analysis; new ones can send a notification. See [Red Pill integration](#red-pill-integration)
 - **AI analysis** with [Ollama](https://ollama.com) (Ollama Cloud with an API key, or a local/home Ollama server): reviews alarms, devices, rules and alarm trends, and reports what needs attention and what is noise, with findings ordered by severity and the related alarms. Suggested actions (archive, mute, block) reuse the app's own actions and always ask for confirmation. Runs on demand and, optionally, once a day with a notification for serious issues
 - **Flows**: all or blocked only, with advanced [search queries](https://docs.firewalla.net/api-reference/search/) (requires a paid MSP plan, see below)
 - Automatic refresh (1–60 min, and right after the Mac wakes up or the network comes back) and notifications for new alarms
@@ -29,6 +30,29 @@ Set it up in **Settings → AI Analysis**: the server (`https://ollama.com` for 
 ### Threat intelligence and privacy
 
 Each service is off until you enable it in **Settings → Threat Intelligence** (VirusTotal, AbuseIPDB and abuse.ch need a free API key, stored in the Keychain; Shodan InternetDB needs none). Only the alarm's remote IP or domain is sent — local, private and reserved addresses and `.local`/`.lan` names are filtered out, and nothing about your devices is ever sent. Note that VirusTotal adds looked-up IPs and domains to its dataset, and that the free VirusTotal, Shodan InternetDB and abuse.ch APIs are for non-commercial use only. The app spaces requests to stay within the free limits (VirusTotal: 4/min and 500/day; AbuseIPDB: 1,000/day) and keeps results for 24 hours.
+
+### Red Pill integration
+
+[Red Pill](https://massan71.github.io/breach-monitor/) is a free, public threat intelligence site (ransomware victims, exploited CVEs, indicators of compromise) by the same author. Its Firewalla integration lives here, in FirewallaDock: Red Pill itself is a static website and has no access to your network.
+
+**What you need**
+
+- **FirewallaDock** (this app), version with the Red Pill section
+- **A Firewalla box** managed through **Firewalla MSP**, with an MSP API token (*Read Only* is enough; *Full Access* only if you want to block from a match)
+- **A Mac** with macOS 14 or later, where FirewallaDock runs: the matching happens on the Mac, so it works only while the app is open (it keeps running in the Dock or menu bar)
+
+No Red Pill account or API key is needed.
+
+**How it works**
+
+1. Turn it on in the **Red Pill** section or in **Settings → Red Pill**. It is off by default.
+2. FirewallaDock downloads two public files from Red Pill: `api/iocs.json` (IPs, network ranges, domains and URLs, each with confidence 0-100, Admiralty code, TLP and sources) and `graph.json` (threat groups, malware and CVEs). It checks for a new version about every 6 hours, when Red Pill refreshes, and skips the download when nothing changed.
+3. After every Firewalla refresh it compares the feed with the remote IPs and domains of the active alarms and of the flows loaded in **Flows** (flow data needs a paid MSP plan). A subdomain matches a listed domain; an IP matches a listed IP, IP:port or network range. A host where Red Pill only lists one URL (phishing pages on shared hosting) is a *weak* match: shown when you ask for it, never notified.
+4. Matches appear in the **Red Pill** section, with the details and context of each indicator, and in the alarm's **Reputation** column and sheet. New matches at or above the confidence you choose (50% by default) send a notification. The AI analysis sees them as reputation verdicts.
+
+**Privacy and safety**: only Red Pill's public files are downloaded; your alarms, flows, devices and IPs never leave the Mac. Only TLP:CLEAR indicators are used. Nothing is blocked automatically: a match on an alarm offers the app's usual **Block** action, which asks for confirmation and needs a *Full Access* token. File hashes and TLS certificate fingerprints in the feed can't be seen in Firewalla data and are ignored. The feed address can be changed in Settings for a self-hosted copy of Red Pill (HTTPS only).
+
+To check the matcher without the app: `swiftc -O FirewallaDock/RedPillFeed.swift scripts/redpill_check.swift -o build/redpill_check && build/redpill_check 1.2.3.4 example.com` runs a self-test, summarizes the live feed and shows what Red Pill knows about the values you pass (matched locally).
 
 ## Requirements
 
@@ -111,6 +135,10 @@ The saved responses contain your device names and MAC addresses, so do not share
 | `FirewallaDock/AISnapshot.swift` | The data sent to the AI, with MAC addresses replaced by labels |
 | `FirewallaDock/AIAnalyst.swift` | Ollama client, analysis, daily run and saved report |
 | `FirewallaDock/AIAnalysisView.swift` | AI Analysis section and settings |
+| `FirewallaDock/RedPillFeed.swift` | Red Pill feed parsing, indicator index, local matching and graph context (Foundation only) |
+| `FirewallaDock/RedPill.swift` | Red Pill settings, feed download and cache, matches against alarms and flows, notifications |
+| `FirewallaDock/RedPillView.swift` | Red Pill section, match details and settings |
+| `scripts/redpill_check.swift` | Command-line self-test of the Red Pill matcher |
 | `FirewallaDock/Keychain.swift` | Keychain storage for the token |
 
 ## License

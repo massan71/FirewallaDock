@@ -199,6 +199,8 @@ final class Store: ObservableObject {
 
         errorMessage = errors.isEmpty ? nil : Array(Set(errors)).sorted().joined(separator: "\n")
         lastUpdated = Date()
+        // Red Pill indicators matched locally against the new alarms (and the feed updated when due)
+        RedPill.shared.didRefresh(self)
         // One automatic AI analysis per day, after a successful refresh
         AIAnalyst.shared.didRefresh(self)
         updateDock()
@@ -211,6 +213,7 @@ final class Store: ObservableObject {
         do {
             flows = Flow.withUniqueIDs(try await api.flows(query: query.isEmpty ? nil : query, max: 500))
             flowsError = nil
+            RedPill.shared.rematch(self)
         } catch {
             flowsError = error.localizedDescription
         }
@@ -269,6 +272,7 @@ final class Store: ObservableObject {
             errorMessage = "Could not archive \(failed) of \(toArchive.count) alarm(s): \(lastError.localizedDescription)"
         }
         updateDock()
+        RedPill.shared.rematch(self)
         return failed
     }
 

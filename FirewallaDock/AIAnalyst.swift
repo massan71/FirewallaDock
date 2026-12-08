@@ -249,7 +249,10 @@ final class AIAnalyst: ObservableObject {
 
         let intel = ThreatIntel.shared
         var reputation: [String: ThreatLevel] = [:]
-        for a in store.activeAlarms { if let l = intel.level(for: a) { reputation[a.id] = l } }
+        let redPill = RedPill.shared
+        for a in store.activeAlarms {
+            if let l = [intel.level(for: a), redPill.level(for: a)].compactMap({ $0 }).max() { reputation[a.id] = l }
+        }
         let snapshot = AISnapshot.build(boxes: store.boxes, alarms: store.alarms, devices: store.devices, rules: store.rules,
                                         alarmTrend: store.alarmTrend, reputation: reputation)
         let client = self.client
