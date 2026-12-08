@@ -15,9 +15,14 @@ extension ThreatLevel {
 struct ReputationBadge: View {
     let alarm: Alarm
     @ObservedObject private var intel = ThreatIntel.shared
+    @ObservedObject private var redPill = RedPill.shared
 
     var body: some View {
-        if intel.isChecking(alarm) {
+        if let level = redPill.level(for: alarm), level >= (intel.level(for: alarm) ?? .unknown) {
+            Label(level.label, systemImage: "pills.fill")
+                .foregroundStyle(level.color)
+                .help("Known indicator in Red Pill")
+        } else if intel.isChecking(alarm) {
             HStack(spacing: 4) {
                 ProgressView().controlSize(.mini)
                 Text("Checking").foregroundStyle(.secondary)
@@ -38,6 +43,7 @@ struct ReputationSheet: View {
     let alarm: Alarm
     let onBlock: (AlarmAction) -> Void
     @ObservedObject private var intel = ThreatIntel.shared
+    @ObservedObject private var redPill = RedPill.shared
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -50,7 +56,8 @@ struct ReputationSheet: View {
             }
             Text(alarm.message).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
 
-            if !intel.isConfigured {
+            let redPillSightings = redPill.sightings(for: alarm)
+            if !intel.isConfigured && redPillSightings.isEmpty {
                 Text("No reputation service is set up. Enable one in Settings → Threat Intelligence.")
                     .font(.callout).foregroundStyle(.orange)
             } else if indicators.isEmpty {
@@ -59,6 +66,12 @@ struct ReputationSheet: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
+                    ForEach(redPillSightings) { s in
+                        VStack(alignment: .leading, spacing: 6) {
+                            Label("Red Pill", systemImage: "pills.fill").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                            RedPillDetail(sighting: s)
+                        }
+                    }
                     ForEach(indicators) { ind in indicatorSection(ind) }
                 }
             }

@@ -7,6 +7,7 @@ enum SidebarItem: String, CaseIterable, Identifiable {
     case devices = "Devices"
     case rules = "Rules"
     case flows = "Flows"
+    case redPill = "Red Pill"
     case ai = "AI Analysis"
     var id: String { rawValue }
     var icon: String {
@@ -16,6 +17,7 @@ enum SidebarItem: String, CaseIterable, Identifiable {
         case .devices: return "laptopcomputer.and.iphone"
         case .rules: return "list.bullet.rectangle"
         case .flows: return "arrow.left.arrow.right"
+        case .redPill: return "pills.fill"
         case .ai: return "sparkles"
         }
     }
@@ -24,13 +26,23 @@ enum SidebarItem: String, CaseIterable, Identifiable {
 struct ContentView: View {
     @EnvironmentObject var store: Store
     @ObservedObject private var ai = AIAnalyst.shared
+    @ObservedObject private var redPill = RedPill.shared
     @State private var selection: SidebarItem? = .overview
+
+    private func badge(for item: SidebarItem) -> Int {
+        switch item {
+        case .alarms: return store.activeAlarms.count
+        case .ai: return ai.openFindings
+        case .redPill: return redPill.enabled ? redPill.strongCount : 0
+        default: return 0
+        }
+    }
 
     var body: some View {
         NavigationSplitView {
             List(SidebarItem.allCases, selection: $selection) { item in
                 Label(item.rawValue, systemImage: item.icon)
-                    .badge(item == .alarms ? store.activeAlarms.count : (item == .ai ? ai.openFindings : 0))
+                    .badge(badge(for: item))
                     .tag(item)
             }
             .navigationSplitViewColumnWidth(min: 170, ideal: 190)
@@ -48,6 +60,7 @@ struct ContentView: View {
                     case .devices: DevicesView()
                     case .rules: RulesView()
                     case .flows: FlowsView()
+                    case .redPill: RedPillView()
                     case .ai: AIAnalysisView()
                     }
                 }
@@ -669,6 +682,8 @@ struct SettingsView: View {
             AIAnalysisSettings()
 
             ThreatIntelSettings()
+
+            RedPillSettings()
 
             Section("Startup") {
                 Toggle("Open at login", isOn: $openAtLogin)
