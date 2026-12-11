@@ -140,6 +140,8 @@ struct RedPillView: View {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(s.value, forType: .string)
                 }
+                TraceMenuItems(ip: TraceTarget.parse(s.value)?.kind == .ip ? s.value : nil,
+                               domain: TraceTarget.parse(s.value)?.kind == .domain ? s.value : nil)
                 if let alarm = s.alarm {
                     let blocks = AlarmAction.blockOptions(for: alarm)
                     if !blocks.isEmpty {

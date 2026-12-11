@@ -7,6 +7,7 @@ enum SidebarItem: String, CaseIterable, Identifiable {
     case devices = "Devices"
     case rules = "Rules"
     case flows = "Flows"
+    case trace = "IP Trace"
     case redPill = "Red Pill"
     case ai = "AI Analysis"
     var id: String { rawValue }
@@ -17,6 +18,7 @@ enum SidebarItem: String, CaseIterable, Identifiable {
         case .devices: return "laptopcomputer.and.iphone"
         case .rules: return "list.bullet.rectangle"
         case .flows: return "arrow.left.arrow.right"
+        case .trace: return "location.magnifyingglass"
         case .redPill: return "pills.fill"
         case .ai: return "sparkles"
         }
@@ -27,6 +29,7 @@ struct ContentView: View {
     @EnvironmentObject var store: Store
     @ObservedObject private var ai = AIAnalyst.shared
     @ObservedObject private var redPill = RedPill.shared
+    @ObservedObject private var tracer = IPTracer.shared
     @State private var selection: SidebarItem? = .overview
 
     private func badge(for item: SidebarItem) -> Int {
@@ -60,12 +63,18 @@ struct ContentView: View {
                     case .devices: DevicesView()
                     case .rules: RulesView()
                     case .flows: FlowsView()
+                    case .trace: IPTraceView()
                     case .redPill: RedPillView()
                     case .ai: AIAnalysisView()
                     }
                 }
             }
             .navigationTitle(selection?.rawValue ?? "Firewalla")
+            .onChange(of: tracer.showRequested) { _, requested in
+                guard requested else { return }
+                selection = .trace
+                tracer.showRequested = false
+            }
             // Last update as the window subtitle: small and aligned by macOS
             // (as a toolbar item the text sat off-center next to the buttons)
             .navigationSubtitle(store.lastUpdated.map { "Updated \($0.formatted(date: .omitted, time: .shortened))" } ?? "")
@@ -380,6 +389,7 @@ struct AlarmsView: View {
                     Divider()
                     Button("Show Reputation…") { showReputation(alarm) }
                         .disabled(Indicator.from(alarm).isEmpty)
+                    TraceMenuItems(ip: alarm.remote?.ip, domain: alarm.remote?.domain)
                 }
                 let checkable = alarms.filter { !Indicator.from($0).isEmpty }
                 if !checkable.isEmpty {
@@ -552,6 +562,7 @@ struct FlowsView: View {
     @State private var mode = 0 // 0 all, 1 blocked
     @State private var customQuery = ""
     @State private var sortOrder = [KeyPathComparator(\Flow.tsSort, order: .reverse)]
+    @State private var flowSelection = Set<Flow.ID>()
 
     var effectiveQuery: String {
         var parts: [String] = []
@@ -580,7 +591,7 @@ struct FlowsView: View {
 
             if let err = store.flowsError { ErrorBanner(message: err) { store.flowsError = nil } }
 
-            Table(store.flows.sorted(using: sortOrder), sortOrder: $sortOrder) {
+            Table(store.flows.sorted(using: sortOrder), selection: $flowSelection, sortOrder: $sortOrder) {
                 TableColumn("", value: \.tsSort) { f in
                     Image(systemName: f.block ? "hand.raised.fill" : "checkmark.circle")
                         .foregroundStyle(f.block ? .red : .green)
@@ -594,6 +605,19 @@ struct FlowsView: View {
                 TableColumn("Traffic", value: \.total) { f in
                     Text(f.block ? "\(f.count ?? 1)×" : Fmt.bytes(f.total)).monospacedDigit()
                 }.width(min: 70, ideal: 80)
+            }
+            .contextMenu(forSelectionType: Flow.ID.self) { ids in
+                if ids.count == 1, let f = store.flows.first(where: { ids.contains($0.id) }) {
+                    TraceMenuItems(ip: f.destination?.ip, domain: f.destination?.name)
+                    if let src = f.source?.ip, Indicator.isPublicIP(src), src != f.destination?.ip {
+                        TraceMenuItems(ip: src, domain: nil)
+                    }
+                }
+            } primaryAction: { ids in
+                if ids.count == 1, let f = store.flows.first(where: { ids.contains($0.id) }),
+                   let t = TraceMenuItems.target(ip: f.destination?.ip, domain: f.destination?.name) {
+                    IPTracer.shared.trace(t, store: store)
+                }
             }
             .overlay {
                 if store.flows.isEmpty && !store.isLoadingFlows && store.flowsError == nil {

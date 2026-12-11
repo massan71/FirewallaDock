@@ -85,6 +85,11 @@ final class ThreatIntel: ObservableObject {
         for ind in Indicator.from(alarm).reversed() { enqueue(ind, force: force, front: true) }
     }
 
+    /// Checks one IP or domain now (used by IP Trace).
+    func check(_ ind: Indicator) { enqueue(ind, force: true, front: true) }
+
+    func isChecking(_ ind: Indicator) -> Bool { inProgress.contains(ind.id) || queued.contains(ind) }
+
     /// Called after each refresh: checks security alarms that arrived since the last refresh.
     func didRefresh(activeAlarms: [Alarm]) {
         let ids = Set(activeAlarms.map(\.id))

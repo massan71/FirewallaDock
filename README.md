@@ -15,6 +15,7 @@ A macOS Dock app that shows the status of your Firewalla network, reading data t
 - **Rules**: every Firewalla rule with its target, scope and hit count, a switch to pause or resume it, and right-click to delete it (requires a *Full Access* token)
 - **Threat intelligence**: checks the remote IP and domain of alarms against [VirusTotal](https://www.virustotal.com), [AbuseIPDB](https://www.abuseipdb.com), [Shodan InternetDB](https://internetdb.shodan.io) and [abuse.ch](https://abuse.ch) (ThreatFox and URLhaus). New security alarms are checked automatically, with a notification for malicious ones; any alarm can be checked from its context menu or by double-clicking it. Results show per service with links, and a Block shortcut — nothing is ever blocked automatically
 - **Red Pill**: matches the remote IPs and domains of your alarms and flows against the free [Red Pill](https://massan71.github.io/breach-monitor/) threat intelligence feed, locally on your Mac, and explains each match: the threat (malware, C2, phishing…), Red Pill's confidence score, Admiralty code and TLP, the sources, and the threat groups and CVEs linked to it, with links to Red Pill's pages. Matches show in their own section, in the Reputation column and sheet, and in the AI analysis; new ones can send a notification. See [Red Pill integration](#red-pill-integration)
+- **IP Trace**: traces an IP address or domain from your logs — right-click an alarm, flow or Red Pill match and choose *Trace*, or type it in the IP Trace section. Shows who owns it (**whois via RDAP**: network name and range, holder, abuse contact, registration dates; for domains the registrar, expiry, name servers and DNSSEC), its reverse DNS or resolved addresses, its approximate location on a map with the network (ASN), its reputation (Red Pill and the threat intelligence services), and everything your Firewalla saw about it: **every alarm, active and archived**, with first and last sighting, the devices involved, the matching rules and flows. See [IP Trace and privacy](#ip-trace-and-privacy)
 - **AI analysis** with [Ollama](https://ollama.com) (Ollama Cloud with an API key, or a local/home Ollama server): reviews alarms, devices, rules and alarm trends, and reports what needs attention and what is noise, with findings ordered by severity and the related alarms. Suggested actions (archive, mute, block) reuse the app's own actions and always ask for confirmation. Runs on demand and, optionally, once a day with a notification for serious issues
 - **Flows**: all or blocked only, with advanced [search queries](https://docs.firewalla.net/api-reference/search/) (requires a paid MSP plan, see below)
 - Automatic refresh (1–60 min, and right after the Mac wakes up or the network comes back) and notifications for new alarms
@@ -30,6 +31,10 @@ Set it up in **Settings → AI Analysis**: the server (`https://ollama.com` for 
 ### Threat intelligence and privacy
 
 Each service is off until you enable it in **Settings → Threat Intelligence** (VirusTotal, AbuseIPDB and abuse.ch need a free API key, stored in the Keychain; Shodan InternetDB needs none). Only the alarm's remote IP or domain is sent — local, private and reserved addresses and `.local`/`.lan` names are filtered out, and nothing about your devices is ever sent. Note that VirusTotal adds looked-up IPs and domains to its dataset, and that the free VirusTotal, Shodan InternetDB and abuse.ch APIs are for non-commercial use only. The app spaces requests to stay within the free limits (VirusTotal: 4/min and 500/day; AbuseIPDB: 1,000/day) and keeps results for 24 hours.
+
+### IP Trace and privacy
+
+Lookups run only when you trace something, and only for public addresses and domains (for private ones the app shows just what your Firewalla knows). They send only the traced IP or domain: registration data comes from [rdap.org](https://rdap.org), which forwards to the registry in charge (ARIN, RIPE NCC, APNIC, LACNIC, AFRINIC, or the domain's registry), reverse DNS and domain addresses from [Cloudflare DNS over HTTPS](https://developers.cloudflare.com/1.1.1.1/encryption/dns-over-https/), location and network from [ipinfo.io](https://ipinfo.io) (free, no key; the location is approximate, and for anycast addresses it is only one of many). Results are kept for an hour. The alarm history uses the Firewalla search `remote.ip:` / `remote.domain:` (up to 500 alarms, active and archived); flows are matched among those loaded in the Flows section.
 
 ### Red Pill integration
 
@@ -138,6 +143,8 @@ The saved responses contain your device names and MAC addresses, so do not share
 | `FirewallaDock/RedPillFeed.swift` | Red Pill feed parsing, indicator index, local matching and graph context (Foundation only) |
 | `FirewallaDock/RedPill.swift` | Red Pill settings, feed download and cache, matches against alarms and flows, notifications |
 | `FirewallaDock/RedPillView.swift` | Red Pill section, match details and settings |
+| `FirewallaDock/IPTrace.swift` | IP Trace lookups (RDAP, DNS over HTTPS, ipinfo), alarm history search and matching of rules and flows |
+| `FirewallaDock/IPTraceView.swift` | IP Trace section and the Trace context-menu items |
 | `scripts/redpill_check.swift` | Command-line self-test of the Red Pill matcher |
 | `FirewallaDock/Keychain.swift` | Keychain storage for the token |
 
