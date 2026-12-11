@@ -85,7 +85,7 @@ private struct TraceResultView: View {
                         if let c = result.geo?.coordinate { mapCard(c) }
                     }
                     registrationCard
-                    ReputationCard(target: target)
+                    ReputationCard(target: target, alarms: result.alarms)
                 } else {
                     Card(title: "Private Address", icon: "house") {
                         Text("This address belongs to a private, local or reserved network, so there is nothing to look up on the internet. Below is what your Firewalla knows about it.")
@@ -416,7 +416,10 @@ private struct TraceResultView: View {
 
 private struct ReputationCard: View {
     let target: TraceTarget
+    let alarms: [Alarm]
     @ObservedObject private var intel = ThreatIntel.shared
+    @ObservedObject private var abuse = AbuseReports.shared
+    @State private var reportRequest: AbuseReportRequest?
     @ObservedObject private var redPill = RedPill.shared
 
     private var indicator: Indicator { Indicator(kind: target.kind == .ip ? .ip : .domain, value: target.value) }
@@ -468,9 +471,21 @@ private struct ReputationCard: View {
                     Spacer()
                     Button(report == nil ? "Check Reputation" : "Check Again") { intel.check(indicator) }
                         .disabled(!intel.isConfigured || intel.isChecking(indicator))
+                    if target.kind == .ip {
+                        Button("Report to AbuseIPDB…") {
+                            // Suggest from the latest inbound alarm, else the latest one
+                            let alarm = alarms.first { $0.direction == "inbound" } ?? alarms.first
+                            reportRequest = AbuseReportRequest(ip: target.value, alarm: alarm)
+                        }
+                    }
+                }
+                if target.kind == .ip, let last = abuse.last(for: target.value) {
+                    Text("You reported it to AbuseIPDB \(Fmt.relative(last.date)): \(last.categories.map(AbuseCategory.name).joined(separator: ", "))")
+                        .font(.caption).foregroundStyle(.secondary)
                 }
             }
         }
+        .sheet(item: $reportRequest) { req in AbuseReportSheet(request: req) }
     }
 }
 

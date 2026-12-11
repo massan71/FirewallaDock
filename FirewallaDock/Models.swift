@@ -53,12 +53,27 @@ struct NamedRef: Decodable, Hashable {
     var id: String?
     var name: String?
     var ip: String?
+    /// Port and protocol on this side of an alarm's connection, when given
+    var port: Int?
+    var proto: String?
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: AnyCodingKey.self)
         id = c.string("id")
         name = c.string("name")
         ip = c.string("ip")
+        (port, proto) = PortInfo.read(c)
+    }
+}
+
+/// `portInfo: {port, protocol}` or `port: [n]` in alarm endpoints.
+struct PortInfo: Decodable {
+    var port: Int?
+    var `protocol`: String?
+
+    static func read(_ c: KeyedDecodingContainer<AnyCodingKey>) -> (Int?, String?) {
+        let info = c.object("portInfo", PortInfo.self)
+        return (info?.port ?? c.object("port", [Int].self)?.first, info?.protocol)
     }
 }
 
@@ -135,6 +150,8 @@ struct AlarmRemote: Decodable, Hashable {
     var domain: String?
     var region: String?
     var category: String?
+    var port: Int?
+    var proto: String?
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: AnyCodingKey.self)
@@ -142,6 +159,7 @@ struct AlarmRemote: Decodable, Hashable {
         domain = c.string("domain")
         region = c.string("region")
         category = c.string("category")
+        (port, proto) = PortInfo.read(c)
     }
 }
 

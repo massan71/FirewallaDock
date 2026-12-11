@@ -293,6 +293,7 @@ struct AlarmsView: View {
     @State private var pendingAction: AlarmAction?
     @State private var confirmAction = false
     @State private var reputationAlarm: Alarm?
+    @State private var abuseReport: AbuseReportRequest?
 
     var filtered: [Alarm] {
         store.activeAlarms.filter { a in
@@ -390,6 +391,9 @@ struct AlarmsView: View {
                     Button("Show Reputation…") { showReputation(alarm) }
                         .disabled(Indicator.from(alarm).isEmpty)
                     TraceMenuItems(ip: alarm.remote?.ip, domain: alarm.remote?.domain)
+                    if let req = AbuseReportRequest.from(alarm) {
+                        Button("Report \(req.ip) to AbuseIPDB…") { abuseReport = req }
+                    }
                 }
                 let checkable = alarms.filter { !Indicator.from($0).isEmpty }
                 if !checkable.isEmpty {
@@ -405,6 +409,7 @@ struct AlarmsView: View {
                     showReputation(alarm)
                 }
             }
+            .sheet(item: $abuseReport) { req in AbuseReportSheet(request: req) }
             .sheet(item: $reputationAlarm) { alarm in
                 ReputationSheet(alarm: alarm) { action in
                     // Let the sheet close before showing the confirmation dialog
